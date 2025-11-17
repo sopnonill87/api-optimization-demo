@@ -1,0 +1,74 @@
+version: "3.8"
+
+services:
+  api:
+    build: .
+    container_name: api-optimization
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - MONGODB_URI=mongodb://mongodb:27017/api_optimization
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - LOG_QUERIES=true
+      - ENABLE_CACHE=true
+    depends_on:
+      - mongodb
+      - redis
+    volumes:
+      - ./src:/app/src
+      - /app/node_modules
+    networks:
+      - api-network
+    restart: unless-stopped
+
+  mongodb:
+    image: mongo:6.0
+    container_name: api-mongodb
+    ports:
+      - "27017:27017"
+    environment:
+      - MONGO_INITDB_DATABASE=api_optimization
+    volumes:
+      - mongodb_data:/data/db
+      - ./init-mongo.js:/docker-entrypoint-initdb.d/init-mongo.js:ro
+    networks:
+      - api-network
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: api-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    networks:
+      - api-network
+    restart: unless-stopped
+
+  mongo-express:
+    image: mongo-express:latest
+    container_name: api-mongo-express
+    ports:
+      - "8081:8081"
+    environment:
+      - ME_CONFIG_MONGODB_SERVER=mongodb
+      - ME_CONFIG_MONGODB_PORT=27017
+      - ME_CONFIG_BASICAUTH_USERNAME=admin
+      - ME_CONFIG_BASICAUTH_PASSWORD=admin123
+    depends_on:
+      - mongodb
+    networks:
+      - api-network
+    restart: unless-stopped
+
+volumes:
+  mongodb_data:
+  redis_data:
+
+networks:
+  api-network:
+    driver: bridge
